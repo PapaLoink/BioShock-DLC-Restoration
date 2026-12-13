@@ -5,9 +5,29 @@
 
 # BioShock DLC Restoration
 
-Unofficial source-based restoration of the Xbox 360 Ultimate Rapture Edition Museum of Orphaned Concepts and Challenge Rooms for the original 2007 Windows Steam release of BioShock.
+This unofficial project brings the Museum of Orphaned Concepts and all three Challenge Rooms from the Xbox 360 Ultimate Rapture Edition DLC to the original 2007 Windows Steam release of BioShock. The tools convert your own copy of the DLC into files the original PC engine can load.
 
-This repository contains conversion and installation tools only. **No original or converted DLC, audio, textures, game executable, script packages or Flash movies are included.** You must supply your own legally obtained Xbox 360 URE DLC package and original PC game. No download links or instructions for acquiring copyrighted DLC are provided.
+## Why the 2007 version?
+
+The goal is to let people who prefer the original PC release visit these levels with its rendering and presentation. We use “restoration” to refer to filling that gap in the 2007 PC edition. BioShock Remastered already includes the Museum and Challenge Rooms. [2K’s edition comparison](https://store.2k.com/game/buy-bioshock?drm=steam)
+
+The repository contains conversion and installation tools and screenshots from playtests. You need your own Xbox 360 Ultimate Rapture Edition DLC package and original PC game. The repository does not distribute game files or ready-to-install DLC.
+
+## What works so far
+
+These screenshots were captured in the original Windows release. Click a thumbnail to open the full-size image.
+
+| Museum of Orphaned Concepts | Downloadable Content menu | The I in Team | A Shocking Turn of Events |
+| --- | --- | --- | --- |
+| [![Museum gallery](docs/screenshots/museum-thumb.jpg)](docs/screenshots/museum.jpg) | [![DLC submenu](docs/screenshots/menu-thumb.jpg)](docs/screenshots/menu.jpg) | [![Big Daddy by the door in The I in Team](docs/screenshots/team-thumb.jpg)](docs/screenshots/team.jpg) | [![Grand Carnival entrance](docs/screenshots/carnival-thumb.jpg)](docs/screenshots/carnival.jpg) |
+
+- **Museum of Orphaned Concepts** — The entrance and gallery render, and an in-engine movement test reached the gallery. Exhibit interactions still need testing.
+- **The I in Team** — The room loads and keyboard movement works in the opening area.
+- **A Shocking Turn of Events** — The Grand Carnival entrance renders. Puzzle progression and Ferris wheel behavior still need testing.
+- **Worlds of Hurt** — The opening area renders after dismissing an unexpected research notification. Combat waves and challenge completion still need testing.
+- **Downloadable Content menu** — The PC submenu displays all four entries. Launching each map through it, navigating back, and controller support still need testing.
+
+The challenge rooms still reference some Xbox-specific scripting classes that are missing from the 2007 PC release. Timers, objectives, awards, result screens, and full playthroughs remain unverified. Audio playback also needs its own test pass.
 
 ## Planned quick start (Windows)
 
@@ -27,20 +47,9 @@ These instructions are retained for documentation only. Do not follow them while
 
 If installation reports access denied, close the game and run the batch file as administrator only if you trust the source code and understand the installation target. Do not disable antivirus or replace the original executable.
 
-## Current status
-
-| Content | Structural exports converted | Runtime evidence |
-|---|---:|---|
-| Museum of Orphaned Concepts | 17,742 / 17,742 | Entrance and gallery rendered in the original engine |
-| The I in Team | 25,826 / 25,826 | Structurally assembled; full gameplay unverified |
-| A Shocking Turn of Events | 31,255 / 31,255 | Structurally assembled; full gameplay unverified |
-| Worlds of Hurt | 47,920 / 47,920 | Structurally assembled; full gameplay unverified |
-
-**Experimental development build, not a finished gameplay port.** Some challenge-specific native script imports are absent from the original PC executable/script packages. Challenge timers, interactions, awards, completion, audio and traversal are not fully tested. The PC menu entry rendered in-game. Earlier menu revisions had mouse and page-transition bugs; the current revision includes native hit regions and dedicated submenu callbacks. Manual runtime retesting is still required. The Xbox controller UI and original challenge result screens are not yet ported. The original executable is unchanged.
-
 ## Direct launch fallback
 
-In Steam, right-click BioShock Ã¢â€ â€™ Properties Ã¢â€ â€™ General Ã¢â€ â€™ Launch Options. Use one of:
+In your Steam Library, right-click **BioShock** and choose **Properties**. On the **General** tab, enter one of these lines in **Launch Options**.
 
 ```text
 museum.bsm -windowed -nointro -dx9
