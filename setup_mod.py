@@ -1,5 +1,5 @@
 """Build and install the DLC restoration from user-supplied files; Windows only."""
-import argparse, hashlib, json, os, re, shutil, subprocess, sys
+import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parent
@@ -7,11 +7,14 @@ WORK=ROOT/'work'
 TOOLS=ROOT/'tools'
 ROOMS=('Decoy','Electric','Combat')
 MAPS=('museum',)+tuple('ChallengeRoom'+r for r in ROOMS)
+CONFIG='Content/ConfigINI.IBF'
+MENU='Content/FlashMovies/pausePC.swf'
 STOCK={
  'Builds/Release/Bioshock.exe':'f8d7217a5a9ecd2076f395e141a4029bdc6a141fcc05accd3eb972c9732d0bb0',
  'Content/BulkContent/Catalog.bdc':'b8b48b798240716bbae2a3e4f614279cc775f5772b20af7a3f9e4b45972d16f7',
  'Content/BulkContent/DynamicBulkFileTextures.blk':'8834f844f129795b4e3b5f8299dcd438ea3b2390e8772cbb9a7c9b929638bf6e',
- 'Content/FlashMovies/pausePC.swf':'094ec86342ec0f4b58a2de3bbc61a3b146b37d928a786a4f054e207b6a5bd87b',
+ MENU:'094ec86342ec0f4b58a2de3bbc61a3b146b37d928a786a4f054e207b6a5bd87b',
+ CONFIG:'ece9e49f1d10eca837e6913d7be76d2fdbd8e006601b7047cc237e995bf3905e',
 }
 CHANGED=tuple(k for k in STOCK if not k.endswith('.exe'))
 NEW=tuple('Content/Maps/'+m+s for m in MAPS for s in ('.bsm','_int.bsm'))+tuple(
@@ -67,10 +70,11 @@ def choose_dlc(value):
     check(choice,'No DLC package selected.')
     return Path(choice).resolve()
 
-def preflight(game,building=True):
+def preflight(game,building=True,menu=True):
     require_stopped()
     check(not (game/STATE).exists(),'Existing restoration backup found. Uninstall it first, or recover an interrupted installation.')
     for rel,h in STOCK.items():
+        if rel==MENU and not menu:continue
         p=game/rel
         check(p.is_file() and digest(p)==h,'Unsupported or modified PC file: '+rel+'; clean original Steam build required.')
     for rel in NEW:check(not (game/rel).exists(),'Refusing to overwrite existing '+rel)
@@ -125,6 +129,7 @@ def build(game,source,resume=False,menu=True):
     (WORK/'build_manifest.json').unlink(missing_ok=True)
     # Re-run deterministic stages; audio cache is reused with per-clip hashes.
     invoke('compare_classes.py',game,output=WORK/'class_gaps.json')
+    invoke('challenge_config.py',game/CONFIG,WORK/'xbox_ure/ConfigINI.IBF',WORK/'staging'/CONFIG)
     invoke('museum_bulk.py',game)
     invoke('museum_voice.py',game)
     invoke('actor_records.py',game)
@@ -145,7 +150,7 @@ def build(game,source,resume=False,menu=True):
     if menu:
         dest=WORK/'staging/Content/FlashMovies/pausePC.swf'
         invoke('dlc_menu.py',game/'Content/FlashMovies/pausePC.swf','--output',dest)
-    selected=FILES if menu else tuple(k for k in FILES if not k.endswith('.swf'))
+    selected=FILES if menu else tuple(k for k in FILES if k!=MENU)
     stage=WORK/'staging'
     manifest={rel:digest(stage/rel) for rel in selected}
     (WORK/'build_manifest.json').write_text(json.dumps(manifest,indent=2),encoding='utf-8')
@@ -173,16 +178,23 @@ def install(game,stage,manifest):
     require_stopped()
     backup=game/STATE
     check(not backup.exists(),'Existing backup found.')
-    check(set(manifest) in (set(FILES),set(FILES)-{'Content/FlashMovies/pausePC.swf'}),'Invalid install manifest')
-    for rel,h in STOCK.items():check(digest(game/rel)==h,'Stock file changed: '+rel)
+    check(set(manifest) in (set(FILES),set(FILES)-{MENU}),'Invalid install manifest. Rebuild with the current tools.')
+    for rel,h in STOCK.items():
+        if rel not in CHANGED or rel in manifest:
+            check(digest(game/rel)==h,'Stock file changed: '+rel)
     for rel in NEW:check(not (game/rel).exists(),'Refusing overwrite: '+rel)
     for rel,h in manifest.items():check(digest(stage/rel)==h,'Build hash mismatch: '+rel)
-    backup.mkdir()
     state=dict(status='prepared',files={rel:dict(original=STOCK.get(rel),installed=h) for rel,h in manifest.items()})
+    preparing=Path(tempfile.mkdtemp(prefix=STATE+'-preparing-',dir=game))
     try:
         for rel in manifest:
-            if rel in STOCK:atomic_copy(game/rel,backup/rel,STOCK[rel])
-        write_state(backup/'manifest.json',state)
+            if rel in STOCK:atomic_copy(game/rel,preparing/rel,STOCK[rel])
+        write_state(preparing/'manifest.json',state)
+        # Publish a complete backup before touching any game files.
+        preparing.rename(backup)
+    finally:
+        if preparing.exists():shutil.rmtree(preparing)
+    try:
         # Add new assets first; publish the shared catalog last.
         ordered=sorted(manifest,key=lambda x:2 if x.endswith('Catalog.bdc') else 1 if x in CHANGED else 0)
         for rel in ordered:
@@ -201,7 +213,8 @@ def restore(game):
     backup=game/STATE
     state=json.loads((backup/'manifest.json').read_text())
     rows=state['files']
-    check(set(rows) in (set(FILES),set(FILES)-{'Content/FlashMovies/pausePC.swf'}),'Invalid backup manifest')
+    # Existing installations predate the quest configuration change.
+    check(set(FILES)-{MENU,CONFIG} <= set(rows) <= set(FILES),'Invalid backup manifest')
     # Validate everything before changing any file. Interrupted transactions may
     # contain a mix of original, absent, and installed files.
     for rel,row in rows.items():
@@ -215,7 +228,8 @@ def restore(game):
         current=game/rel;orig=row['original']
         if orig:atomic_copy(backup/rel,current,orig)
         elif current.exists():current.unlink()
-    check(all(digest(game/rel)==h for rel,h in STOCK.items()),'Restored stock hash mismatch')
+    check(all(digest(game/rel)==row['original'] if row['original'] else not (game/rel).exists()
+              for rel,row in rows.items()),'Restored file state mismatch')
     shutil.rmtree(backup)
     print('Original files restored and verified.')
 
@@ -233,12 +247,13 @@ def main():
     game=choose_game(args.game)
     print('Original PC game: '+str(game))
     if args.uninstall:restore(game);return
-    preflight(game,building=not args.install_built)
     if args.install_built:
         identity=json.loads((WORK/'build_input.json').read_text())
         check(Path(identity['game']).resolve()==game.resolve(),'Build belongs to a different game folder.')
         manifest=json.loads((WORK/'build_manifest.json').read_text())
+        preflight(game,building=False,menu=MENU in manifest)
     else:
+        preflight(game,menu=not args.no_menu)
         source=choose_dlc(args.dlc)
         print('DLC input: '+str(source))
         manifest=build(game,source,args.resume,not args.no_menu)

@@ -2,6 +2,10 @@
 
 ## Development preview
 
+- Merge the ten locally supplied DLC quest definitions and their registrations into the PC configuration without replacing campaign entries.
+- Prepare and verify a complete backup before marking an install active. Menu-free installs leave separately managed menu files outside the backup and uninstall checks.
+- Use five keyboard selections in the DLC submenu and restore seven on return to the main menu.
+
 - Converted all Museum and Challenge Room map export records into PC-format packages.
 - Corrected Museum BSP zone-mask endianness; entrance and gallery rendering verified.
 - Added experimental native PC Downloadable Content entry and map-selection code.

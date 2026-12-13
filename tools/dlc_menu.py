@@ -164,8 +164,10 @@ def make_menu(src):
     subbuttons=member(root,'DLCSubButtons')
     def visible(obj,value):return obj+push('_visible',value)+b'\x4f'
     def highlight(obj,idx,frame):return call(member(obj,'Slot'+str(idx)),'gotoAndStop',frame)
-    enter=setroot('DLCMenuActive',True)+visible(holderobj,False)+visible(button_holder_obj,False)+visible(subobj,True)+visible(subbuttons,True)+setroot('selectorPos',-1)
-    back=setroot('DLCMenuActive',False)+visible(subobj,False)+visible(subbuttons,False)+visible(holderobj,True)+visible(button_holder_obj,True)+setroot('selectorPos',-1)
+    enter=setroot('DLCMenuActive',True)+setroot('maxSelections',len(labels))
+    enter+=visible(holderobj,False)+visible(button_holder_obj,False)+visible(subobj,True)+visible(subbuttons,True)+setroot('selectorPos',-1)
+    back=setroot('DLCMenuActive',False)+setroot('maxSelections',7)
+    back+=visible(subobj,False)+visible(subbuttons,False)+visible(holderobj,True)+visible(button_holder_obj,True)+setroot('selectorPos',-1)
     for j in range(7):back+=highlight(holderobj,j,1)
     def root_eq(n,v):return member(root,n)+push(v)+b'\x49'
     def select_slot(body):

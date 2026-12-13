@@ -2,7 +2,7 @@
 import os, sys, struct, unittest
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
-from dlc_menu import make_menu, tags, actions, rootcall, fs
+from dlc_menu import make_menu, tags, actions, rootcall, fs, setroot
 
 class MenuTests(unittest.TestCase):
     @unittest.skipUnless(os.environ.get('BIOSHOCK_ORIGINAL_MENU'),'Original menu not supplied')
@@ -45,6 +45,8 @@ class MenuTests(unittest.TestCase):
             self.assertIn(handler,handlers)
         self.assertNotIn(b'EnteredMainMenu',handlers['DLCEnter'])
         self.assertNotIn(b'ResetList',handlers['DLCEnter'])
+        self.assertIn(setroot('maxSelections',5),handlers['DLCEnter'])
+        self.assertIn(setroot('maxSelections',7),handlers['DLCBack'])
         for j,name in enumerate(('museum','ChallengeRoomDecoy','ChallengeRoomElectric','ChallengeRoomCombat')):
             self.assertIn(fs('open '+name),handlers['DLCChoose'+str(j)])
         self.assertEqual(handlers['DLCChoose4'],handlers['DLCBack'])

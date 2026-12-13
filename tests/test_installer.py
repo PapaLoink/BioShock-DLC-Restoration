@@ -72,12 +72,25 @@ class InstallerTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):mod.restore(self.game)
         self.assertEqual((self.game/mod.NEW[0]).read_bytes(),b'changed')
         self.assertTrue((self.game/mod.STATE/'manifest.json').exists())
-    def test_no_menu_install(self):
-        manifest={k:v for k,v in self.manifest.items() if not k.endswith('.swf')}
-        mod.install(self.game,self.stage,manifest)
-        rel='Content/FlashMovies/pausePC.swf'
-        self.assertEqual((self.game/rel).read_bytes(),self.original[rel])
-        mod.restore(self.game)
+    def test_backup_failure_leaves_no_active_transaction(self):
+        with patch.object(mod,'atomic_copy',side_effect=OSError('backup failed')):
+            with self.assertRaisesRegex(OSError,'backup failed'):
+                mod.install(self.game,self.stage,self.manifest)
         self.assert_stock()
+        self.assertFalse(list(self.game.glob(mod.STATE+'*')))
+        mod.install(self.game,self.stage,self.manifest)
+        mod.restore(self.game)
+    def test_no_menu_install(self):
+        manifest={k:v for k,v in self.manifest.items() if k!=mod.MENU}
+        self.write(self.game/mod.MENU,b'separate menu mod')
+        mod.install(self.game,self.stage,manifest)
+        self.assertEqual((self.game/mod.MENU).read_bytes(),b'separate menu mod')
+        self.write(self.game/mod.MENU,b'updated separate menu mod')
+        mod.restore(self.game)
+        self.assertEqual((self.game/mod.MENU).read_bytes(),b'updated separate menu mod')
+        self.assertFalse((self.game/mod.STATE).exists())
+        for rel,data in self.original.items():
+            if rel!=mod.MENU:self.assertEqual((self.game/rel).read_bytes(),data)
+        for rel in mod.NEW:self.assertFalse((self.game/rel).exists())
 
 if __name__=='__main__':unittest.main()
